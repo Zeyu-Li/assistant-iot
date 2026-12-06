@@ -27,6 +27,9 @@ class OpenAICompatSettings(BaseModel):
     max_tokens: int = 400
     extra_body: dict[str, Any] = Field(default_factory=dict)
     """Server-specific request fields, merged into every request."""
+    system_suffix: str = ""
+    """Appended to every system prompt: a model's own switches, such as "/no_think", which
+    stops Qwen3 thinking before it answers (Ollama ignores the API's thinking flags)."""
 
 
 class OpenAICompatLanguageModel:
@@ -54,6 +57,8 @@ class OpenAICompatLanguageModel:
         return _strip_thinking(await self._complete(system, user))
 
     async def _complete(self, system: str, user: str, **extra: Any) -> str:
+        if self._settings.system_suffix:
+            system = f"{system}\n\n{self._settings.system_suffix}"
         body = {
             "model": self._settings.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],

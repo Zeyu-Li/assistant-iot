@@ -154,10 +154,12 @@ Each port has adapters chosen in the profile (`config/profiles/*.yaml`):
 
 - **Alarms:** one-off only; no repeating alarms ("every weekday") or snooze yet.
 
-- **Jetson:** not yet deployed or measured. Two open questions:
-  - OpenJev-1.7B runs in fp16 (3.5 GB) through its Python server. Alongside the LLM
-    that likely exceeds 8 GB. A llama.cpp GGUF with decision metadata would solve it, but
-    the community GGUF lacks that metadata.
+- **Jetson:** `--profile jetson` (OpenJev-1.7B plus Qwen3-4B in Ollama) is written but not
+  yet measured on the device. Two open questions:
+  - Memory: OpenJev-1.7B runs in fp16 (3.5 GB) through its Python server, and the CPU and
+    GPU share 8 GB. With Qwen3-4B that is about 6 GB before the desktop, so it is tight; the
+    profile notes Laya as the smaller fallback. A llama.cpp GGUF with decision metadata
+    would solve it, but the community GGUF lacks that metadata.
   - CUDA wheels for the Jetson's Python version still need checking.
 - **Open-mic mode:** the "was that for me?" check is weak on its own. Overheard remarks
   mostly route to "other", and writes always confirm, but expect some false triggers.

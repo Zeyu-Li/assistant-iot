@@ -90,6 +90,15 @@ async def test_openai_compat_constrains_json_and_strips_thinking() -> None:
     assert body["messages"][0] == {"role": "system", "content": "sys"}
 
 
+async def test_openai_compat_appends_system_suffix() -> None:
+    server = Recorder(chat_response("hello"))
+    settings = OpenAICompatSettings(base_url="x", model="qwen3:4b", system_suffix="/no_think")
+
+    await OpenAICompatLanguageModel(client(server), settings).generate_text("sys", "user")
+
+    assert server.bodies[0]["messages"][0] == {"role": "system", "content": "sys\n\n/no_think"}
+
+
 async def test_openai_compat_invalid_json_returns_empty() -> None:
     llm = OpenAICompatLanguageModel(client(Recorder(chat_response("not json"))), OpenAICompatSettings(base_url="x", model="m"))
     assert await llm.generate_json("s", "u", {"type": "object"}) == {}
