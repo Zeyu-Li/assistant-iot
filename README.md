@@ -38,7 +38,7 @@ registry entry, plus a handler in `src/assistant/flows/` for deterministic flows
 | memory | on-device notes, found by the closest name | "remember the wifi password is sunflower22", "what's the wifi password" |
 | date_time, unit_conversion, math | computed by code, never by the model | "how many days until Christmas", "70 fahrenheit in celsius", "15 percent of 80" |
 | read_email, read_calendar, create/update event | Google's MCP servers (off by default, see below) | "what's on my calendar Friday", then "and Saturday?" |
-| play_music, music_control | Brave + YouTube | "play some jazz", "turn it up" |
+| play_music, music_control | YouTube in Brave or Chrome | "play some jazz", "turn it up" |
 | listening_mode, chat | | "stop listening", "tell me a joke" |
 
 Timers, alarms, lists and notes are JSON files in `~/.local/share/assistant-iot/`, readable
@@ -147,7 +147,7 @@ Each port has adapters chosen in the profile (`config/profiles/*.yaml`):
 | llm | `ollama` (loads the model at startup and keeps it loaded), `openai_compat` (llama-server, vLLM, any OpenAI-style server), `fake` |
 | speech | sherpa-onnx: `moonshine` / `parakeet` STT, `piper` / `kokoro` TTS, `sherpa_kws`, `silero` |
 | weather | `open_meteo`, `fake` |
-| music | `brave_youtube`, `fake` |
+| music | `youtube` (`browser: brave` or `chrome`, or any Chromium via `browser_path`), `fake` |
 | tools | `mcp_http` (Streamable HTTP, optional Google OAuth), `fake` |
 
 ## Known gaps
@@ -163,8 +163,10 @@ Each port has adapters chosen in the profile (`config/profiles/*.yaml`):
   - CUDA wheels for the Jetson's Python version still need checking.
 - **Open-mic mode:** the "was that for me?" check is weak on its own. Overheard remarks
   mostly route to "other", and writes always confirm, but expect some false triggers.
-- **Music:** the Brave/YouTube player is written and its result-picking is tested, but
-  playback is unverified. YouTube barely loads through the corporate network on the dev Mac.
+- **Music:** the YouTube player is tested in a real headless Chrome against fake YouTube
+  pages (result picking, ad skipping, start, volume, pause, stop), but not against live
+  YouTube: behind the dev Mac's corporate Zscaler, YouTube pages never finish loading in a
+  browser.
 - **Gmail/Calendar:** written against Google's published tool schemas and tested against a
   local MCP server, but not yet against Google's live servers.
 - **sherpa-onnx:** pinned to 1.13.x, because 2.x removed the espeak-ng frontend that Piper

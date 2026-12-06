@@ -21,7 +21,7 @@ from assistant.adapters.decision.systemone_http import SystemOneDecisionModel, S
 from assistant.adapters.llm.ollama import OllamaSettings
 from assistant.adapters.llm.openai_compat import OpenAICompatSettings
 from assistant.adapters.net.allowlist import EgressBlocked
-from assistant.adapters.music.brave_youtube import BraveYouTubeSettings
+from assistant.adapters.music.youtube import YouTubeSettings
 from assistant.app import http_client
 from assistant.config import AdapterSettings, Profile, VoiceSettings
 from assistant.ports.decision import ChoiceQuestion
@@ -226,9 +226,10 @@ async def llm(profile: Profile, transport: Optional[httpx.AsyncBaseTransport]) -
 
 
 def music(settings: AdapterSettings) -> list[Finding]:
-    if settings.adapter != "brave_youtube":
+    if settings.adapter != "youtube":
         return []
-    brave = BraveYouTubeSettings.model_validate(settings.options).brave_path
-    if Path(brave).exists() or shutil.which(brave):
-        return [Finding("Brave", Status.OK, brave)]
-    return [Finding("Brave", Status.FAIL, f"{brave} not found", "install Brave, or set music.brave_path")]
+    s = YouTubeSettings.model_validate(settings.options)
+    if Path(s.executable).exists() or shutil.which(s.executable):
+        return [Finding("browser", Status.OK, f"{s.browser}: {s.executable}")]
+    fix = f"install {s.browser.title()}, set music.browser to another browser, or set music.browser_path"
+    return [Finding("browser", Status.FAIL, f"{s.browser}: {s.executable} not found", fix)]

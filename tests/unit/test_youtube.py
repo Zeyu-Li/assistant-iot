@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from assistant.adapters.music.brave_youtube import SearchResult, host_allowed, pick_first_video
+from pathlib import Path
+
+from assistant.adapters.music.youtube import SearchResult, YouTubeSettings, host_allowed, pick_first_video
 
 
 def test_skips_ads_shorts_playlists_and_cards() -> None:
@@ -29,3 +31,12 @@ def test_browser_allowlist() -> None:
     assert not host_allowed("https://evil-youtube.com/")
     assert not host_allowed("https://googleads.g.doubleclick.net/pagead")
     assert not host_allowed("https://example.com/")
+
+
+def test_browser_choice_sets_executable_and_profile() -> None:
+    chrome = YouTubeSettings(browser="chrome")
+    assert "chrome" in chrome.executable.lower()
+    assert chrome.profile == Path("~/.local/share/assistant-iot/chrome-profile").expanduser()
+
+    custom = YouTubeSettings(browser_path="/snap/bin/chromium", profile_dir=Path("/tmp/p"))
+    assert (custom.executable, custom.profile) == ("/snap/bin/chromium", Path("/tmp/p"))

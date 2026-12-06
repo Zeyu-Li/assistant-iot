@@ -1,13 +1,14 @@
-"""MusicPlayer that drives Brave: search YouTube, play the first real (non-ad) video result.
+"""MusicPlayer that drives a Chromium browser: search YouTube, play the first real (non-ad) video result.
 
 The search results are read from ``window.ytInitialData``, the JSON YouTube embeds in the
 results page, rather than from the rendered DOM: it is available long before the page
 finishes rendering, and ads are their own entry types there (``adSlotRenderer``,
 ``searchPyvRenderer``, ...) instead of a styling detail.
 
-Brave runs from a dedicated profile directory, never the user's own, and every request
-it makes is checked against YouTube's hosts so the browser cannot be steered elsewhere.
-Brave Shields handles in-video ads.
+The browser runs from a dedicated profile directory, never the user's own, and every
+request it makes is checked against YouTube's hosts so it cannot be steered elsewhere;
+that also blocks Google's ad servers. Brave is the default because its Shields also
+block in-video ads and it ships for Linux arm64 (Jetson), which Google Chrome does not.
 """
 
 from __future__ import annotations
@@ -17,16 +18,23 @@ import logging
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, Literal, Optional, Sequence
 from urllib.parse import quote_plus, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 
 log = logging.getLogger(__name__)
 
-_DEFAULT_BRAVE = {
-    "darwin": "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-    "linux": "/usr/bin/brave-browser",
+Browser = Literal["brave", "chrome"]
+BROWSER_PATHS: dict[Browser, dict[str, str]] = {
+    "brave": {
+        "darwin": "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+        "linux": "/usr/bin/brave-browser",
+    },
+    "chrome": {
+        "darwin": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "linux": "/opt/google/chrome/chrome",
+    },
 }
 ALLOWED_HOST_SUFFIXES = ("youtube.com", "youtube-nocookie.com", "googlevideo.com", "ytimg.com", "ggpht.com", "gstatic.com")
 
@@ -62,15 +70,26 @@ _PLAYER_CALL_JS = """
 """
 
 
-class BraveYouTubeSettings(BaseModel):
+class YouTubeSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    brave_path: str = Field(default_factory=lambda: _DEFAULT_BRAVE.get(sys.platform, "brave-browser"))
-    profile_dir: Path = Path("~/.local/share/assistant-iot/brave-profile")
+    browser: Browser = "brave"
+    browser_path: Optional[str] = None
+    """The browser's executable; default: where ``browser`` normally installs on this OS."""
+    profile_dir: Optional[Path] = None
+    """Default: ~/.local/share/assistant-iot/<browser>-profile."""
     headless: bool = False
     initial_volume: int = Field(60, ge=0, le=100)
     extra_args: tuple[str, ...] = ()
     timeout_seconds: float = 30.0
+
+    @property
+    def executable(self) -> str:
+        return self.browser_path or BROWSER_PATHS[self.browser].get(sys.platform, self.browser)
+
+    @property
+    def profile(self) -> Path:
+        return (self.profile_dir or Path(f"~/.local/share/assistant-iot/{self.browser}-profile")).expanduser()
 
 
 @dataclass(frozen=True)
@@ -94,8 +113,8 @@ def host_allowed(url: str) -> bool:
     return any(host == suffix or host.endswith("." + suffix) for suffix in ALLOWED_HOST_SUFFIXES)
 
 
-class BraveYouTubePlayer:
-    def __init__(self, settings: BraveYouTubeSettings) -> None:
+class YouTubePlayer:
+    def __init__(self, settings: YouTubeSettings) -> None:
         self._settings = settings
         self._volume = settings.initial_volume
         self._playwright: Any = None
@@ -182,11 +201,11 @@ class BraveYouTubePlayer:
 
         if self._playwright is None:
             self._playwright = await async_playwright().start()
-        profile_dir = self._settings.profile_dir.expanduser()
+        profile_dir = self._settings.profile
         profile_dir.mkdir(parents=True, exist_ok=True)
         self._context = await self._playwright.chromium.launch_persistent_context(
             str(profile_dir),
-            executable_path=self._settings.brave_path,
+            executable_path=self._settings.executable,
             headless=self._settings.headless,
             args=["--autoplay-policy=no-user-gesture-required", *self._settings.extra_args],
         )

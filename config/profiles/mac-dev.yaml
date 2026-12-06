@@ -23,9 +23,9 @@ llm:
 
 weather: {adapter: open_meteo}
 
-# Deferred: the brave_youtube adapter exists but live playback is unverified (YouTube
-# barely loads through the corporate network here). To try it:
-#   music: {adapter: brave_youtube, initial_volume: 60, timeout_seconds: 120}
+# YouTube in a browser (brave or chrome). Off here: behind the corporate Zscaler, YouTube
+# pages never finish loading in a browser, though curl gets them. On another network:
+#   music: {adapter: youtube, browser: chrome, initial_volume: 60, timeout_seconds: 120}
 music: {adapter: fake}
 
 # Google's Gmail and Calendar MCP servers (Developer Preview). To enable:

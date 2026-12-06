@@ -20,7 +20,7 @@ from assistant.adapters.google.oauth import GoogleTokenProvider, make_store
 from assistant.adapters.llm.ollama import OllamaLanguageModel, OllamaSettings
 from assistant.adapters.llm.openai_compat import OpenAICompatLanguageModel, OpenAICompatSettings
 from assistant.adapters.mcp.client import McpHttpSettings, McpHttpToolClient
-from assistant.adapters.music.brave_youtube import BraveYouTubePlayer, BraveYouTubeSettings
+from assistant.adapters.music.youtube import YouTubePlayer, YouTubeSettings
 from assistant.adapters.net.allowlist import HttpClientFactory
 from assistant.adapters.store.json_file import JsonFileStore
 from assistant.adapters.weather.open_meteo import OpenMeteoWeatherProvider
@@ -108,8 +108,8 @@ def _open_meteo(settings: AdapterSettings, profile: Profile) -> WeatherProvider:
     return OpenMeteoWeatherProvider(client, home.units, pinned)
 
 
-def _brave_youtube(settings: AdapterSettings, _: Profile) -> MusicPlayer:
-    return BraveYouTubePlayer(BraveYouTubeSettings.model_validate(settings.options))
+def _youtube(settings: AdapterSettings, _: Profile) -> MusicPlayer:
+    return YouTubePlayer(YouTubeSettings.model_validate(settings.options))
 
 
 def _fake_tool_client(settings: AdapterSettings, _: Profile) -> ToolClient:
@@ -133,7 +133,7 @@ WEATHER_ADAPTERS: dict[str, Factory[WeatherProvider]] = {
 }
 MUSIC_ADAPTERS: dict[str, Factory[MusicPlayer]] = {
     "fake": lambda s, p: fakes.FakeMusicPlayer(),
-    "brave_youtube": _brave_youtube,
+    "youtube": _youtube,
 }
 STORAGE_ADAPTERS: dict[str, Factory[DocumentStore]] = {
     "memory": lambda s, p: fakes.MemoryStore(),

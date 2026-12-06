@@ -16,6 +16,7 @@ from assistant.doctor import (
     has_failures,
     llm,
     memory,
+    music,
     speech_models,
 )
 
@@ -159,3 +160,13 @@ def test_low_memory_warns(tmp_path: Path) -> None:
 
     assert finding.status is Status.WARN and finding.detail.startswith("0.5 of 7.3 GiB available")
     assert memory(tmp_path / "missing") == []  # not Linux: no check
+
+
+def test_music_browser_must_be_installed(tmp_path: Path) -> None:
+    profile = make_profile(tmp_path, music={"adapter": "youtube", "browser": "brave", "browser_path": str(tmp_path / "brave")})
+
+    [missing] = music(profile.music)
+    assert missing.status is Status.FAIL and "music.browser" in missing.fix
+
+    (tmp_path / "brave").touch()
+    assert [f.status for f in music(profile.music)] == [Status.OK]
