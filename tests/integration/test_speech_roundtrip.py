@@ -34,7 +34,7 @@ def models():  # type: ignore[no-untyped-def]
     return {
         "tts": sherpa.piper(sherpa.PiperSettings(dir=MODELS / "tts-piper", model_file="en_US-lessac-medium.onnx")),
         "stt": sherpa.moonshine(sherpa.MoonshineSettings(dir=MODELS / "asr-moonshine")),
-        "make_wake": lambda: sherpa.SherpaWakeWord(sherpa.SherpaWakeWordSettings(dir=MODELS / "kws"), ["hey nova"]),
+        "make_wake": lambda: sherpa.SherpaWakeWord(sherpa.SherpaWakeWordSettings(dir=MODELS / "kws"), ["hey super"]),
         "make_vad": lambda: sherpa.SileroVad(sherpa.SileroVadSettings(model=MODELS / "vad" / "silero_vad.onnx")),
     }
 
@@ -76,7 +76,7 @@ async def run_through_loop(models, spoken: str) -> list[tuple[str, bool]]:  # ty
     heard = Heard()
     loop = VoiceLoop(
         heard, SilentMic(), models["make_wake"](), models["make_vad"](), models["stt"], models["tts"],  # type: ignore[arg-type]
-        NoSpeaker(), ["hey nova"],
+        NoSpeaker(), ["hey super"],
     )
     samples = to_capture_rate(models["tts"].synthesize(spoken))
     for start in range(0, len(samples), 1600):
@@ -85,7 +85,7 @@ async def run_through_loop(models, spoken: str) -> list[tuple[str, bool]]:  # ty
 
 
 async def test_wake_phrase_then_request_is_transcribed(models) -> None:  # type: ignore[no-untyped-def]
-    utterances = await run_through_loop(models, "Hey nova, what's the weather tomorrow?")
+    utterances = await run_through_loop(models, "Hey super, what's the weather tomorrow?")
 
     assert len(utterances) == 1
     text, wake = utterances[0]

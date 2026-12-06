@@ -62,7 +62,7 @@ class DialogueSettings(_Strict):
 
 
 class VoiceSettings(_Strict):
-    wake_phrases: tuple[str, ...] = ("hey nova",)
+    wake_phrases: tuple[str, ...] = ("hey super",)
     """Plain text; any English phrase works (two or more words wake less by accident)."""
     wake: AdapterSettings
     vad: AdapterSettings

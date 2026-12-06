@@ -2,7 +2,7 @@
 
 Voice activity detection runs on every frame, but a finished utterance is only
 transcribed when the listening mode accepts it: in wake-word mode that means the wake
-phrase was heard during it, or the follow-up window is open. So "hey nova, what's the
+phrase was heard during it, or the follow-up window is open. So "hey super, what's the
 weather" works in one breath, and so does pausing after the wake phrase.
 
 The loop is half duplex: frames are ignored while the assistant talks, and the backlog is
@@ -75,7 +75,7 @@ class VoiceLoop:
         if await asyncio.to_thread(self._wake.accept, frame):
             log.info("wake phrase heard")
             if self._assistant.alerts.dismiss():
-                self._skip_segment = True  # "hey nova, stop" - the rest of it is not a request
+                self._skip_segment = True  # "hey super, stop" - the rest of it is not a request
             else:
                 self._wake_in_segment = True
                 self._assistant.listening.open_follow_up()
@@ -126,7 +126,7 @@ class VoiceLoop:
         self._wake.reset()
 
     def strip_wake_phrase(self, text: str) -> str:
-        """Drop a leading wake phrase from the transcript ("Hey nova, what's..." -> "what's...")."""
+        """Drop a leading wake phrase from the transcript ("Hey super, what's..." -> "what's...")."""
         words = text.split()
         normalised = [re.sub(r"[^a-z0-9']", "", w.lower()) for w in words]
         for phrase in self._wake_words:

@@ -84,7 +84,7 @@ poetry run assistant say "Testing the speaker"
 ```
 
 - **`chat`:** type instead of talk. Add `-v` to see routing decisions.
-- **`listen`:** microphone and speaker. The wake phrase is "hey nova"; change it in the profile.
+- **`listen`:** microphone and speaker. The wake phrase is "hey super"; change it in the profile.
 - **`mode`:** switch a running `listen` between `muted`, `wake_word` and `open_mic`. Only
   this command, or the control socket behind it, can lift `muted`, because muting closes the mic.
 - **`say`:** check the speaker and voice.
