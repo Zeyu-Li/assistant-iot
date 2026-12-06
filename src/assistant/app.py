@@ -62,31 +62,41 @@ T = TypeVar("T")
 Factory = Callable[[AdapterSettings, Profile], T]
 
 
-def _http(profile: Profile, *, base_url: str, timeout: float, api_key_env: Optional[str]) -> httpx.AsyncClient:
+def http_client(
+    profile: Profile,
+    *,
+    base_url: str,
+    timeout: float,
+    api_key_env: Optional[str],
+    transport: Optional[httpx.AsyncBaseTransport] = None,
+) -> httpx.AsyncClient:
+    """An allowlisted client; ``transport`` replaces the network (tests)."""
     headers = {}
     if api_key_env:
         key = os.environ.get(api_key_env)
         if not key:
             raise ValueError(f"environment variable {api_key_env} is not set")
         headers["Authorization"] = f"Bearer {key}"
-    return HttpClientFactory(profile.network.allowed_hosts).create(base_url=base_url, timeout=timeout, headers=headers)
+    return HttpClientFactory(profile.network.allowed_hosts).create(
+        base_url=base_url, timeout=timeout, headers=headers, transport=transport
+    )
 
 
 def _systemone(settings: AdapterSettings, profile: Profile) -> DecisionModel:
     s = SystemOneSettings.model_validate(settings.options)
-    client = _http(profile, base_url=s.base_url, timeout=s.timeout_seconds, api_key_env=s.api_key_env)
+    client = http_client(profile, base_url=s.base_url, timeout=s.timeout_seconds, api_key_env=s.api_key_env)
     return SystemOneDecisionModel(client, s.model, s.yes_no_as)
 
 
 def _openai_compat(settings: AdapterSettings, profile: Profile) -> LanguageModel:
     s = OpenAICompatSettings.model_validate(settings.options)
-    client = _http(profile, base_url=s.base_url, timeout=s.timeout_seconds, api_key_env=s.api_key_env)
+    client = http_client(profile, base_url=s.base_url, timeout=s.timeout_seconds, api_key_env=s.api_key_env)
     return OpenAICompatLanguageModel(client, s)
 
 
 def _ollama(settings: AdapterSettings, profile: Profile) -> LanguageModel:
     s = OllamaSettings.model_validate(settings.options)
-    client = _http(profile, base_url=s.base_url, timeout=s.timeout_seconds, api_key_env=s.api_key_env)
+    client = http_client(profile, base_url=s.base_url, timeout=s.timeout_seconds, api_key_env=s.api_key_env)
     return OllamaLanguageModel(client, s)
 
 
@@ -94,7 +104,7 @@ def _open_meteo(settings: AdapterSettings, profile: Profile) -> WeatherProvider:
     timeout = float(settings.options.get("timeout_seconds", 10.0))
     home = profile.assistant
     pinned = {home.home_location: home.home_coordinates} if home.home_coordinates else {}
-    client = _http(profile, base_url="", timeout=timeout, api_key_env=None)
+    client = http_client(profile, base_url="", timeout=timeout, api_key_env=None)
     return OpenMeteoWeatherProvider(client, home.units, pinned)
 
 

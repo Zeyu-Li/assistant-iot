@@ -63,7 +63,17 @@ scripts/run_openjev.sh
 `fetch_models.py` downloads the speech models (about 300 MB) into `models/` and pins their
 hashes in `config/models.lock.json`. `run_openjev.sh` runs the decision model on
 127.0.0.1:8092; the first run downloads 3.5 GB. Ollama must be running with `gemma3:12b`;
-change `llm.model` in the profile to use another model.
+change `llm.model` in the profile to use another model. On Linux, including the Jetson,
+install PortAudio as well: `sudo apt install libportaudio2`.
+
+Then check that everything the profile needs is in place:
+
+```bash
+poetry run assistant doctor
+```
+
+It checks PortAudio, the microphone and speaker, the speech models, the decision server,
+the LLM and free memory, and prints a fix for each failure. It exits 1 if anything fails.
 
 ## Run
 

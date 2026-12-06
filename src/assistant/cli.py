@@ -49,6 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("name", nargs="?", choices=[m.value for m in ListeningMode])
     say = commands.add_parser("say", help="speak a sentence with the profile's voice (speaker check)")
     say.add_argument("text")
+    commands.add_parser("doctor", help="check this machine has what the profile needs")
     commands.add_parser("google-login", help="authorise Gmail and Calendar access (opens a browser once)")
     tools = commands.add_parser("mcp-tools", help="list the tools an MCP server offers")
     tools.add_argument("server", help="server name from the profile's mcp_servers")
@@ -84,6 +85,8 @@ def main(argv: list[str] | None = None) -> int:
         audio = build_tts(profile.voice.tts).synthesize(args.text)
         asyncio.run(SoundDeviceSpeaker(profile.voice.output_device).play(audio))
         return 0
+    if args.command == "doctor":
+        return asyncio.run(_doctor(profile, args.profile))
     if args.command == "google-login":
         stored = login(profile.google_oauth)
         print(f"Authorised. Scopes: {', '.join(stored.scopes)}. Stored in {profile.google_oauth.token_store}.")
@@ -91,6 +94,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "mcp-tools":
         return asyncio.run(_mcp_tools(profile, args.server))
     return 2
+
+
+async def _doctor(profile: Profile, name: str) -> int:
+    from assistant.doctor import diagnose, format_findings, has_failures
+
+    findings = await diagnose(profile)
+    print(f"Profile '{name}':\n{format_findings(findings)}")
+    return 1 if has_failures(findings) else 0
 
 
 async def _listen(profile: Profile, capabilities: Path) -> int:
