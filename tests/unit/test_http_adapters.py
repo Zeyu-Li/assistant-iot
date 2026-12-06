@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from assistant.adapters.decision.systemone_http import SystemOneDecisionModel
-from assistant.adapters.llm.ollama import OllamaLanguageModel, OllamaSettings
+from assistant.adapters.llm.ollama import ModelNotPulled, OllamaLanguageModel, OllamaSettings
 from assistant.adapters.llm.openai_compat import OpenAICompatLanguageModel, OpenAICompatSettings
 from assistant.adapters.net.allowlist import EgressBlocked, HttpClientFactory
 from assistant.ports.decision import ChoiceQuestion, YesNoQuestion
@@ -105,6 +105,17 @@ async def test_ollama_preload_pins_model_through_native_api() -> None:
 
     assert str(server.requests[0].url) == "http://127.0.0.1:11434/api/generate"
     assert server.bodies == [{"model": "gemma3:12b", "keep_alive": -1}]
+
+
+async def test_ollama_preload_of_unpulled_model_says_how_to_pull_it() -> None:
+    def server(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404, json={"error": "model 'gemma3:12b' not found"})
+
+    base_url = "http://127.0.0.1:11434/v1"
+    llm = OllamaLanguageModel(client(server, base_url=base_url), OllamaSettings(base_url=base_url, model="gemma3:12b"))
+
+    with pytest.raises(ModelNotPulled, match="ollama pull gemma3:12b"):
+        await llm.preload()
 
 
 async def test_allowlist_blocks_unlisted_hosts() -> None:

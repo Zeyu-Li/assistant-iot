@@ -17,6 +17,10 @@ from assistant.adapters.llm.openai_compat import OpenAICompatLanguageModel, Open
 log = logging.getLogger(__name__)
 
 
+class ModelNotPulled(RuntimeError):
+    pass
+
+
 class OllamaSettings(OpenAICompatSettings):
     keep_alive: Union[int, str] = -1
     """How long the model stays loaded: -1 forever, 0 unload at once, or a duration like "30m"."""
@@ -34,5 +38,10 @@ class OllamaLanguageModel(OpenAICompatLanguageModel):
         response = await self._client.post(
             self._generate_url, json={"model": self._model, "keep_alive": self._keep_alive}
         )
+        if response.status_code == 404:  # Ollama's answer for a model that was never pulled
+            raise ModelNotPulled(
+                f"Ollama has no model '{self._model}'. Run `ollama pull {self._model}`, "
+                "or set llm.model in the profile to one that `ollama list` shows."
+            )
         response.raise_for_status()
         log.info("%s loaded (keep_alive=%s)", self._model, self._keep_alive)
