@@ -6,6 +6,7 @@ from typing import Any, Callable, Mapping, Optional, Union
 import httpx
 import pytest
 
+from assistant.adapters.music.youtube import YouTubeSettings
 from assistant.config import Profile
 from assistant.doctor import (
     AudioBackend,
@@ -162,11 +163,54 @@ def test_low_memory_warns(tmp_path: Path) -> None:
     assert memory(tmp_path / "missing") == []  # not Linux: no check
 
 
-def test_music_browser_must_be_installed(tmp_path: Path) -> None:
-    profile = make_profile(tmp_path, music={"adapter": "youtube", "browser": "brave", "browser_path": str(tmp_path / "brave")})
+def youtube_profile(tmp_path: Path) -> Profile:
+    return make_profile(tmp_path, music={"adapter": "youtube", "browser": "brave", "browser_path": str(tmp_path / "brave")})
 
-    [missing] = music(profile.music)
-    assert missing.status is Status.FAIL and "music.browser" in missing.fix
 
+async def found(settings: YouTubeSettings) -> Optional[str]:
+    return "Lofi Girl - beats to relax to"
+
+
+class PlaywrightTimeout(Exception):
+    """Playwright's TimeoutError is its own class, not the built-in one asyncio uses."""
+
+
+async def stalled(settings: YouTubeSettings) -> Optional[str]:
+    raise PlaywrightTimeout("Page.wait_for_function: Timeout 30000ms exceeded.")
+
+
+async def test_music_browser_must_be_installed_before_youtube_is_tried(tmp_path: Path) -> None:
+    async def must_not_run(settings: YouTubeSettings) -> Optional[str]:
+        raise AssertionError("probed YouTube without a browser")
+
+    [missing] = await music(youtube_profile(tmp_path).music, must_not_run)
+
+    assert missing.status is Status.FAIL and "browser_path" in missing.fix
+
+
+async def test_music_youtube_search_found_slow_or_stalled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "brave").touch()
-    assert [f.status for f in music(profile.music)] == [Status.OK]
+    settings = youtube_profile(tmp_path).music
+
+    ok = by_check(await music(settings, found))
+    assert ok["browser"].status is Status.OK
+    assert ok["youtube"].status is Status.OK and "Lofi Girl" in ok["youtube"].detail
+
+    clock = [0.0]
+
+    async def slow(settings: YouTubeSettings) -> Optional[str]:
+        clock[0] += 20
+        return "Lofi Girl - beats to relax to"
+
+    with monkeypatch.context() as patch:
+        patch.setattr("assistant.doctor.time.monotonic", lambda: clock[0])
+        slowed = by_check(await music(settings, slow))
+    assert slowed["youtube"].status is Status.WARN and "20.0 s" in slowed["youtube"].detail
+
+    failed = by_check(await music(settings, stalled))
+    assert failed["youtube"].status is Status.FAIL and "Timeout 30000ms" in failed["youtube"].detail
+    assert "youtube.com" in failed["youtube"].fix
+
+
+async def test_music_fake_is_not_checked(tmp_path: Path) -> None:
+    assert await music(make_profile(tmp_path).music, stalled) == []

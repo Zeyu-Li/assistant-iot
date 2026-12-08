@@ -79,6 +79,9 @@ async def test_plays_first_real_result_and_controls_it(tmp_path: Path) -> None:
         page = await player._ensure_page()  # private: the fake pages must be routed before the first search
         await page.context.route("https://www.youtube.com/**", fake_youtube)
 
+        assert await player.find("mr brightside") == "The Killers - Mr. Brightside"
+        assert page.url.startswith("https://www.youtube.com/results")  # find never opens the video
+
         assert await player.play("mr brightside") == "The Killers - Mr. Brightside"
         await player.wait_until_started()
         assert await page.evaluate(PLAYER_STATE_JS) == {"video": "real", "state": 1, "volume": 30, "muted": False}

@@ -73,7 +73,9 @@ poetry run assistant doctor
 ```
 
 It checks PortAudio, the microphone and speaker, the speech models, the decision server,
-the LLM and free memory, and prints a fix for each failure. It exits 1 if anything fails.
+the LLM and free memory, and prints a fix for each failure. With the `youtube` music
+player it also checks the browser is installed and can load a YouTube search (headless,
+in a throwaway browser profile; nothing plays). It exits 1 if anything fails.
 
 ## Run
 
@@ -164,9 +166,9 @@ Each port has adapters chosen in the profile (`config/profiles/*.yaml`):
 - **Open-mic mode:** the "was that for me?" check is weak on its own. Overheard remarks
   mostly route to "other", and writes always confirm, but expect some false triggers.
 - **Music:** the YouTube player is tested in a real headless Chrome against fake YouTube
-  pages (result picking, ad skipping, start, volume, pause, stop), but not against live
-  YouTube: behind the dev Mac's corporate Zscaler, YouTube pages never finish loading in a
-  browser.
+  pages (result picking, ad skipping, start, volume, pause, stop). Against live YouTube it
+  has only searched: behind the dev Mac's corporate Zscaler a search took 13-37 s in Brave
+  and did not finish within 30 s in Chrome, so playback is unverified.
 - **Gmail/Calendar:** written against Google's published tool schemas and tested against a
   local MCP server, but not yet against Google's live servers.
 - **sherpa-onnx:** pinned to 1.13.x, because 2.x removed the espeak-ng frontend that Piper

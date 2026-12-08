@@ -7,13 +7,15 @@ skips the server check, and so on.
 
 from __future__ import annotations
 
+import asyncio
 import shutil
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Callable, Mapping, Optional, Protocol, Union
+from typing import Awaitable, Callable, Mapping, Optional, Protocol, Union
 
 import httpx
 
@@ -21,7 +23,7 @@ from assistant.adapters.decision.systemone_http import SystemOneDecisionModel, S
 from assistant.adapters.llm.ollama import OllamaSettings
 from assistant.adapters.llm.openai_compat import OpenAICompatSettings
 from assistant.adapters.net.allowlist import EgressBlocked
-from assistant.adapters.music.youtube import YouTubeSettings
+from assistant.adapters.music.youtube import YouTubePlayer, YouTubeSettings
 from assistant.app import http_client
 from assistant.config import AdapterSettings, Profile, VoiceSettings
 from assistant.ports.decision import ChoiceQuestion
@@ -31,6 +33,15 @@ MEMINFO = Path("/proc/meminfo")
 JETSON_MARKER = Path("/etc/nv_tegra_release")
 FETCH_MODELS = "poetry run python scripts/fetch_models.py"
 DECIDER_SCRIPTS = "scripts/run_openjev.sh (port 8092) or scripts/run_decider.sh (port 8090)"
+YOUTUBE_PROBE_QUERY = "lofi hip hop"
+YOUTUBE_PROBE_SECONDS = 30.0
+YOUTUBE_SLOW_SECONDS = 10.0
+BROWSER_INSTALL = {
+    ("brave", "darwin"): "brew install --cask brave-browser",
+    ("brave", "linux"): "install Brave from its apt repository (https://brave.com/linux/)",
+    ("chrome", "darwin"): "brew install --cask google-chrome",
+    ("chrome", "linux"): "install Google Chrome (x86-64 only; on a Jetson use browser: brave)",
+}
 
 
 class Status(Enum):
@@ -59,12 +70,30 @@ def import_sounddevice() -> AudioBackend:
     return sounddevice  # type: ignore[return-value]
 
 
+YouTubeProbe = Callable[[YouTubeSettings], Awaitable[Optional[str]]]
+
+
+async def probe_youtube(settings: YouTubeSettings) -> Optional[str]:
+    """Search YouTube in the profile's browser, headless and in a throwaway browser profile
+    (the assistant may hold the real one); returns the title it would play."""
+    with tempfile.TemporaryDirectory(prefix="assistant-doctor-") as profile_dir:
+        probe = settings.model_copy(
+            update={"headless": True, "profile_dir": Path(profile_dir), "timeout_seconds": YOUTUBE_PROBE_SECONDS}
+        )
+        player = YouTubePlayer(probe)
+        try:
+            return await player.find(YOUTUBE_PROBE_QUERY)
+        finally:
+            await player.close()
+
+
 async def diagnose(
     profile: Profile,
     *,
     load_audio: Callable[[], AudioBackend] = import_sounddevice,
     transport: Optional[httpx.AsyncBaseTransport] = None,
     meminfo: Path = MEMINFO,
+    youtube: YouTubeProbe = probe_youtube,
 ) -> list[Finding]:
     findings = memory(meminfo)
     if profile.voice is not None:
@@ -72,7 +101,7 @@ async def diagnose(
         findings += speech_models(profile.voice)
     findings += await decision(profile, transport)
     findings += await llm(profile, transport)
-    findings += music(profile.music)
+    findings += await music(profile.music, youtube)
     return findings
 
 
@@ -225,11 +254,31 @@ async def llm(profile: Profile, transport: Optional[httpx.AsyncBaseTransport]) -
 # --- other -----------------------------------------------------------------------------
 
 
-def music(settings: AdapterSettings) -> list[Finding]:
+async def music(settings: AdapterSettings, youtube: YouTubeProbe = probe_youtube) -> list[Finding]:
+    """The browser is installed, and it can load a YouTube search: a network filter can
+    let the page start and then stall it, which only a real browser shows."""
     if settings.adapter != "youtube":
         return []
     s = YouTubeSettings.model_validate(settings.options)
-    if Path(s.executable).exists() or shutil.which(s.executable):
-        return [Finding("browser", Status.OK, f"{s.browser}: {s.executable}")]
-    fix = f"install {s.browser.title()}, set music.browser to another browser, or set music.browser_path"
-    return [Finding("browser", Status.FAIL, f"{s.browser}: {s.executable} not found", fix)]
+    if not (Path(s.executable).exists() or shutil.which(s.executable)):
+        install = BROWSER_INSTALL.get((s.browser, sys.platform), f"install {s.browser.title()}")
+        fix = f"{install}, or point music.browser_path at another Chromium browser"
+        return [Finding("browser", Status.FAIL, f"{s.browser}: {s.executable} not found", fix)]
+    findings = [Finding("browser", Status.OK, f"{s.browser}: {s.executable}")]
+    network_fix = "check the browser can open youtube.com quickly on this network (filters such as Zscaler slow or stall it)"
+    start = time.monotonic()
+    try:
+        title = await asyncio.wait_for(youtube(s), YOUTUBE_PROBE_SECONDS * 2)
+    except asyncio.TimeoutError:
+        detail = f"search did not load within {YOUTUBE_PROBE_SECONDS * 2:.0f} s"
+        return findings + [Finding("youtube", Status.FAIL, detail, network_fix)]
+    except Exception as error:  # a failed launch or a page that never loads; either is the finding
+        reason = str(error).strip().splitlines()[0] if str(error).strip() else type(error).__name__
+        return findings + [Finding("youtube", Status.FAIL, f"search did not load: {reason}", network_fix)]
+    elapsed = time.monotonic() - start
+    if title is None:
+        return findings + [Finding("youtube", Status.WARN, f"search loaded but found nothing playable for {YOUTUBE_PROBE_QUERY!r}")]
+    detail = f"search found {title!r} in {elapsed:.1f} s"
+    if elapsed > YOUTUBE_SLOW_SECONDS:  # includes starting the browser, which play pays only once
+        return findings + [Finding("youtube", Status.WARN, f"{detail}; play requests will feel slow", network_fix)]
+    return findings + [Finding("youtube", Status.OK, detail)]

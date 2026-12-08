@@ -124,16 +124,16 @@ class YouTubePlayer:
 
     async def play(self, query: str) -> Optional[str]:
         """Pick the video and return its title; playback starts in the background so the reply is not held up."""
-        page = await self._ensure_page()
-        self._cancel_start()
-        await page.goto(f"https://www.youtube.com/results?search_query={quote_plus(query)}", wait_until="commit")
-        await page.wait_for_function("() => !!window.ytInitialData", polling=250)
-        choice = pick_first_video([SearchResult(**item) for item in await page.evaluate(_RESULTS_JS)])
+        choice = await self._search(query)
         if choice is None or choice.video_id is None:
-            log.info("no playable result for %r", query)
             return None
         self._starting = asyncio.create_task(self._start_playback(choice.video_id))
         return choice.title
+
+    async def find(self, query: str) -> Optional[str]:
+        """The title ``play`` would pick, without playing it (stops anything already playing)."""
+        choice = await self._search(query)
+        return choice.title if choice else None
 
     async def pause(self) -> None:
         self._cancel_start()
@@ -168,6 +168,16 @@ class YouTubePlayer:
         """For tests and scripts: block until the background playback start has finished."""
         if self._starting is not None:
             await self._starting
+
+    async def _search(self, query: str) -> Optional[SearchResult]:
+        page = await self._ensure_page()
+        self._cancel_start()
+        await page.goto(f"https://www.youtube.com/results?search_query={quote_plus(query)}", wait_until="commit")
+        await page.wait_for_function("() => !!window.ytInitialData", polling=250)
+        choice = pick_first_video([SearchResult(**item) for item in await page.evaluate(_RESULTS_JS)])
+        if choice is None:
+            log.info("no playable result for %r", query)
+        return choice
 
     async def _start_playback(self, video_id: str) -> None:
         try:

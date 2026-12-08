@@ -23,8 +23,9 @@ llm:
 
 weather: {adapter: open_meteo}
 
-# YouTube in a browser (brave or chrome). Off here: behind the corporate Zscaler, YouTube
-# pages never finish loading in a browser, though curl gets them. On another network:
+# YouTube in a browser (brave or chrome). Off here: behind the corporate Zscaler, a YouTube
+# search took 13-37 s in Brave and over 30 s in Chrome (curl: 1 s). `assistant doctor` measures
+# it. On another network:
 #   music: {adapter: youtube, browser: chrome, initial_volume: 60, timeout_seconds: 120}
 music: {adapter: fake}
 
