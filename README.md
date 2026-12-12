@@ -141,7 +141,8 @@ Measured 2026-11-25 on an M3 Max:
 
 ## Swapping models
 
-Each port has adapters chosen in the profile (`config/profiles/*.yaml`):
+Each port has adapters chosen in the profile (`config/profiles/*.yaml`). Every profile
+option, with its default, is listed in [docs/configuration.md](docs/configuration.md).
 
 | Port | Adapters |
 |---|---|

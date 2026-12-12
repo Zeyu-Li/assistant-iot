@@ -7,9 +7,10 @@
 # without the desktop (sudo systemctl set-default multi-user.target) if memory runs out.
 # `poetry run assistant --profile jetson doctor` shows what is left.
 assistant:
-  home_location: Mountain View
-  home_coordinates: [37.386, -122.084]   # Mountain View, CA
-  units: fahrenheit
+  home_location: Toronto
+  home_coordinates: [43.653, -79.383]   # Toronto, ON
+  units: celsius
+  timezone: America/Toronto
 
 decision:
   # If memory runs out: Laya via LAYA_DEVICE=cuda scripts/run_decider.sh (base_url
@@ -80,7 +81,10 @@ voice:   # models from: poetry run python scripts/fetch_models.py
   stt: {adapter: moonshine, dir: models/asr-moonshine, threads: 2}
   tts: {adapter: piper, dir: models/tts-piper, model_file: en_US-lessac-medium.onnx, threads: 2}
   # higher quality but ~10x slower on CPU: {adapter: kokoro, dir: models/tts-kokoro, speaker_id: 0}
-  # input_device: "MacBook Pro Microphone"   # default: the system input (currently AirPods)
+  # Microphone and speaker: part of a name from `poetry run python -m sounddevice`.
+  # Default: the system's default devices.
+  # input_device: "USB PnP Sound Device"
+  # output_device: "USB Audio"
 
 network:
   allowed_hosts:
