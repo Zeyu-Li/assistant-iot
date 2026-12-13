@@ -1,0 +1,16 @@
+# Decision model server (OpenJev-1.7B on the GPU). Installed by scripts/install_service.sh,
+# which replaces @REPO@. For the smaller Laya fallback, run scripts/run_decider.sh with
+# LAYA_DEVICE=cuda instead, and change the port that assistant.service waits for to 8090.
+[Unit]
+Description=assistant-iot decision model server
+
+[Service]
+WorkingDirectory=@REPO@
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=DEVICE=cuda
+ExecStart=@REPO@/scripts/run_openjev.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

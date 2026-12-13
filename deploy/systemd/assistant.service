@@ -1,0 +1,22 @@
+# Voice assistant (`assistant listen`). Installed by scripts/install_service.sh, which
+# replaces @REPO@ and @PROFILE@.
+#
+# A user unit cannot order itself after Ollama's system unit, so it waits until the
+# decision server (8092) and Ollama (11434) accept connections. Waiting for the decision
+# server also keeps it loading before Qwen3, which the Jetson's shared 8 GB needs.
+[Unit]
+Description=assistant-iot voice assistant
+Wants=assistant-decision.service
+After=assistant-decision.service
+
+[Service]
+WorkingDirectory=@REPO@
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/bin/bash -c 'for port in 8092 11434; do until (exec 3<>/dev/tcp/127.0.0.1/$$port) 2>/dev/null; do sleep 2; done; done'
+ExecStart=@REPO@/.venv/bin/assistant --profile @PROFILE@ listen
+TimeoutStartSec=15min
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

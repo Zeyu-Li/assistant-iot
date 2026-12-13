@@ -103,6 +103,28 @@ poetry run assistant say "Testing the speaker"
 
 `--profile fake` runs the whole loop with no models, which is useful for dialogue work.
 
+### Start at boot (Linux, including the Jetson)
+
+```bash
+scripts/install_service.sh jetson
+```
+
+This installs two systemd user units, `assistant-decision` (the OpenJev server on the
+GPU) and `assistant` (`assistant listen` with the given profile), and enables lingering so
+they start at boot without anyone logging in. Both restart if they stop. The assistant
+waits until the decision server and Ollama accept connections, so the decision model
+loads before the LLM. Run `poetry install` and `scripts/run_openjev.sh` once by hand
+first, because the first run of the decision server downloads 3.5 GB. Ollama's installer
+already runs it as a system service.
+
+```bash
+journalctl --user -u assistant -f
+```
+
+```bash
+systemctl --user disable --now assistant assistant-decision
+```
+
 ### Gmail and Calendar (off by default)
 
 Google's MCP servers are Developer Preview. To turn them on:
